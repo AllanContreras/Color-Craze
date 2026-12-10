@@ -1,11 +1,14 @@
 package com.Color_craze.auth.services;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.Map;
 import java.util.function.Function;
 
 import javax.crypto.SecretKey;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
@@ -13,7 +16,6 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 
 /**
@@ -23,9 +25,20 @@ import io.jsonwebtoken.security.Keys;
 @Service
 public class JwtService {
 
-    // 🔑 Llave secreta (usa al menos 256 bits). Guarda esto en application.properties en producción.
-    private final String secretKey =
-        "EPRiC0Bt0P2KcBRRWqVKhEWzModEtI6Q4K05RWuLgVQV4Xw92Ulk9kHPmQVjiRW5c9XtLNm4lgNoridiLgvZpgC5";
+    /** Llave de firma. Se configura con la variable de entorno JWT_SECRET (minimo 32 caracteres). */
+    private final SecretKey signInKey;
+
+    /** Sin JWT_SECRET se usa una llave aleatoria, valida solo hasta reiniciar (desarrollo y pruebas). */
+    public JwtService() {
+        this("");
+    }
+
+    @Autowired
+    public JwtService(@Value("${JWT_SECRET:}") String secret) {
+        this.signInKey = secret.isBlank()
+                ? Jwts.SIG.HS256.key().build()
+                : Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+    }
 
     // ⏳ Expiración de tokens: 30 min acceso, 1 hora refresh.
     private final long jwtExpiration = 1800000;      // 30 min
@@ -127,8 +140,7 @@ public class JwtService {
      * Obtiene la llave secreta para firmar y validar tokens.
      */
     private SecretKey getSignInKey() {
-        byte[] keyBytes = Decoders.BASE64.decode(secretKey);
-        return Keys.hmacShaKeyFor(keyBytes);
+        return signInKey;
     }
     
 }
